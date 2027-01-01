@@ -1,0 +1,19 @@
+# Compares Refine/Standard.lean with Mathlib and CSLib. Nothing depends on it, and it needs their version of Lean.
+name = "fastlean_mathlib"
+version = "0.1.0"
+license = "MIT"
+defaultTargets = ["Compare"]
+
+[[require]]
+name = "cslib"
+git = "https://github.com/leanprover/cslib"
+rev = "v4.36.0"
+
+[[lean_lib]]
+name = "Standard"
+srcDir = "../lib"
+roots = ["Refine.Standard"]
+
+[[lean_lib]]
+name = "Compare"
+roots = ["Compare"]

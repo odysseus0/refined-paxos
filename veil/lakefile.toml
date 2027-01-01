@@ -1,0 +1,21 @@
+# A package of its own, since it downloads and builds Veil.
+name = "veil_paxos"
+version = "0.1.0"
+license = "MIT"
+defaultTargets = ["VeilPaxos"]
+
+[[require]]
+name = "veil"
+git = "https://github.com/verse-lab/veil"
+rev = "c9e0439e03bba55397980be338b44bcf860fc591"
+
+[[require]]
+name = "refined_paxos"
+path = ".."
+
+[[lean_lib]]
+name = "VeilRefine"
+globs = ["VeilRefine.+"]
+
+[[lean_lib]]
+name = "VeilPaxos"

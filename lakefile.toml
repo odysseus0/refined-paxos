@@ -1,0 +1,28 @@
+name = "refined_paxos"
+version = "0.1.0"
+license = "MIT"
+defaultTargets = ["Axioms", "paxos"]
+moreLeancArgs = ["-O3", "-march=native"]
+
+[[lean_lib]]
+name = "Bits"
+srcDir = "lib"
+
+[[lean_lib]]
+name = "Flat"
+srcDir = "lib"
+globs = ["Flat.+"]
+
+[[lean_lib]]
+name = "Refine"
+srcDir = "lib"
+
+[[lean_lib]]
+name = "Paxos"
+
+[[lean_lib]]
+name = "Axioms"
+
+[[lean_exe]]
+name = "paxos"
+root = "Run"
