@@ -100,42 +100,4 @@ theorem slice_ok {a : FlatArray α} {s n : Nat} (hf : a.bytes.size < USize.size)
   exact ⟨⟨by rw [hc, hz], by omega, fun h => absurd hl h, fun i h => (a.wf.clean (s + i) (by rw [← size_eq]; omega)).congr (ho (hn ▸ h))⟩, hn,
     fun i h => readAt_congr (ho h)⟩
 
-/-- `b` after `a`, in the block of `a`. -/
-def blitBytes (a : FlatArray α) (b : @& FlatArray α) : ByteArray :=
-  let n := a.size
-  let m := b.size
-  setW (b.bytes.copySlice (8 * 1) a.bytes (8 * offset α n) (8 * span α m)) 0 (UInt64.ofNat (n + m))
-
-theorem blit_ok {a b : FlatArray α} (hf : a.bytes.size < USize.size) (h : a.size + b.size ≤ cap α a.bytes) :
-    WF α (a.blitBytes b) ∧ count α (a.blitBytes b) = a.size + b.size ∧ (∀ i < a.size, item α (a.blitBytes b) i = item α a.bytes i) ∧
-      ∀ i < b.size, item α (a.blitBytes b) (a.size + i) = item α b.bytes i := by
-  have ha : 8 * (offset α a.size + span α b.size) ≤ a.bytes.size := by
-    rw [← offset_add, a.wf.size]; exact Nat.mul_le_mul_left _ (Nat.add_le_add_left (Nat.mul_le_mul_right _ h) _)
-  have hb : 8 * (1 + span α b.size) ≤ b.bytes.size := by
-    rw [b.wf.size]; exact Nat.mul_le_mul_left _ (Nat.add_le_add_left (Nat.mul_le_mul_right _ (by rw [size_eq]; exact b.wf.le)) _)
-  have h0 : 0 < offset α a.size := by unfold offset; omega
-  have hz' : (b.bytes.copySlice (8 * 1) a.bytes (8 * offset α a.size) (8 * span α b.size)).size = a.bytes.size := by
-    rw [size_copySlice (by omega) (by omega)]; omega
-  have hz : (a.blitBytes b).size = a.bytes.size := by rw [blitBytes, size_setW, hz']
-  have hW {i : Nat} : W (a.blitBytes b) i = if i = 0 then UInt64.ofNat (a.size + b.size) else
-      if offset α a.size ≤ i ∧ i < offset α a.size + span α b.size then W b.bytes (1 + (i - offset α a.size)) else W a.bytes i := by
-    rw [blitBytes, W_setW _ (by rw [hz']; omega), W_copySlice hb (by omega)]
-  have hc := cap_congr (α := α) hz
-  have hl : (a.blitBytes b).size < USize.size := by rw [hz]; exact hf
-  have hn : count α (a.blitBytes b) = a.size + b.size := by
-    rw [count_eq hl, hW, ite_eq_left rfl, toNat_count (Nat.lt_of_le_of_lt h (Nat.lt_trans a.wf.cap_lt hf))]
-  have h1 {i : Nat} (hi : i < a.size) : ∀ j < words α, W (a.blitBytes b) (offset α i + j) = W a.bytes (offset α i + j) := fun j hj => by
-    have := span_le (α := α) hi
-    rw [hW, ite_eq_right (by unfold offset; omega), ite_eq_right (by simp only [offset_zero_add]; omega)]
-  have h2 {i : Nat} (hi : i < b.size) : ∀ j < words α, W (a.blitBytes b) (offset α (a.size + i) + j) = W b.bytes (offset α i + j) := fun j hj => by
-    have := span_le (α := α) hi
-    rw [hW, ite_eq_right (by unfold offset; omega), offset_add, ite_eq_left (by omega), offset_zero_add (i := i),
-      show 1 + (offset α a.size + span α i + j - offset α a.size) = 1 + span α i + j by omega]
-  refine ⟨⟨by rw [hc, hz]; exact a.wf.size, by omega, fun h => absurd hl h, fun i hi => ?_⟩, hn, fun i hi => readAt_congr (h1 hi), fun i hi => readAt_congr (h2 hi)⟩
-  by_cases e : i < a.size
-  · exact (a.wf.clean i (by rw [← size_eq]; exact e)).congr (h1 e)
-  · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le (Nat.le_of_not_lt e)
-    have hk : k < b.size := by omega
-    exact (b.wf.clean k (by rw [← size_eq]; exact hk)).congr (h2 hk)
-
 end FlatArray

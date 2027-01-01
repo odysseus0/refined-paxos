@@ -58,19 +58,6 @@ theorem get!_eq (t : ByteArray) (i : Nat) : t.get! i = t[i]! := by
   · rw [getElem!_pos t i h, getElem!_pos t.data i h]; rfl
   · rw [getElem!_neg t i h, getElem!_neg t.data i h]
 
-theorem ba_uget_eq (a : ByteArray) (i : USize) (h : i.toNat < a.size) : a.uget i h = a.get! i.toNat :=
-  (getElem!_pos a.data i.toNat h).symm
-
-theorem ba_uset_eq (a : ByteArray) (i : USize) (v : UInt8) (h : i.toNat < a.size) :
-    a.uset i v h = a.set! i.toNat v := by
-  cases a with | mk data =>
-  simp [ByteArray.uset, ByteArray.set!, Array.uset, Array.set!_eq_setIfInBounds, Array.setIfInBounds,
-    show i.toNat < data.size from h]
-
-theorem size_uset_ba (a : ByteArray) (i : USize) (v : UInt8) (h : i.toNat < a.size) :
-    (a.uset i v h).size = a.size := by
-  cases a; simp [ByteArray.uset, ByteArray.size]
-
 theorem get!_set! (t : ByteArray) (i j : Nat) (v : UInt8) (h : i < t.size) :
     (t.set! i v).get! j = if i = j then v else t.get! j := by
   rw [get!_eq, getElem!_set! _ _ _ _ h, get!_eq]

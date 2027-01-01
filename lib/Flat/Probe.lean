@@ -45,16 +45,6 @@ theorem at'_surj {i : Nat} (hi : i < cap) (s : Nat) : ∃ d < cap, at' cap s d =
   · rw [Nat.mod_eq_of_lt (show i + cap - s % cap < cap by omega),
       show s % cap + (i + cap - s % cap) = i + cap by omega, Nat.add_mod_right, Nat.mod_eq_of_lt hi]
 
-theorem Good.congr {g : Nat → Option α} (hg : Good h cap f) (hfg : ∀ i < cap, g i = f i) : Good h cap g := by
-  intro i hi a e
-  obtain ⟨d, h1, h2⟩ := hg i hi a (hfg i hi ▸ e)
-  exact ⟨d, h1, fun e he => by rw [hfg _ (at'_lt (by omega) ..)]; exact h2 e he⟩
-
-theorem Has.congr {g : Nat → Option α} (hfg : ∀ i < cap, g i = f i) {a : α} : Has cap g a ↔ Has cap f a := by
-  constructor <;> rintro ⟨i, hi, e⟩
-  · exact ⟨i, hi, hfg i hi ▸ e⟩
-  · exact ⟨i, hi, (hfg i hi).trans e⟩
-
 /-- Probing that stopped short of `a` shows that `a` is not in the table, and it is in one place only. -/
 theorem Good.eq_stop (hg : Good h cap f) {a : α} {d i : Nat} (hd : Stops cap f (h a) a d) (hi : i < cap)
     (e : f i = some a) : i = at' cap (h a) d := by
@@ -131,11 +121,6 @@ theorem exists_free {n : Nat} (hlt : used f n < n) : ∃ i < n, f i = none := by
       simp only [used, this, ite_true] at hlt
       obtain ⟨i, hi, e⟩ := ih (by omega)
       exact ⟨i, by omega, e⟩
-
-theorem used_congr {g : Nat → Option α} {n : Nat} (hfg : ∀ i < n, f i = g i) : used f n = used g n := by
-  induction n with
-  | zero => rfl
-  | succ n ih => simp [used, ih fun i hi => hfg i (by omega), hfg n (by omega)]
 
 theorem used_put {i n : Nat} {a : α} (hf : f i = none) :
     used (put f i a) n = used f n + if i < n then 1 else 0 := by

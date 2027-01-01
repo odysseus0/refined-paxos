@@ -3,7 +3,7 @@
 This is a model checker for Paxos in pure Lean. With 3 acceptors, 3 values and 4 ballots, Paxos can reach 17,436,705 states. The checker visits all of them in 2.0 s on one core of a MacBook (M4 Max), and keeps each in 8 bytes. A theorem says that its answers are right, at every size, about [a specification](Paxos/Protocol.lean) that says nothing about how to store or compute anything.
 
 ```sh
-lake build                   # checks the proofs, in about two minutes
+lake build                   # checks the proofs, in about a minute
 lake exe paxos 3 3 4         # 3 acceptors, 3 values, 4 ballots
 ```
 
@@ -139,10 +139,11 @@ Ballots count from 0 there, so 3 ballots are `2`. Our program is compiled with `
 
 ## The library
 
-All 633 lines in [`Paxos.lean`](Paxos.lean) and [`Paxos/`](Paxos) are about Paxos. What is general is in `lib/`, cut down to what Paxos needs. It isn't a package to depend on yet.
+All 633 lines in [`Paxos.lean`](Paxos.lean) and [`Paxos/`](Paxos) are about Paxos. What is general is in `lib/`: 4,869 lines, and only the definitions and theorems that Paxos uses. It isn't a package to depend on yet.
 
-- **[`Refine`](lib/Refine)** says how relations between two systems compose, and how an answer about one becomes an answer about the other (`Verdict.refine`). It has two searches, proved once for any program (`Program.bfs_verdict`, `Program.sweep_verdict`), and sets as bits (`BitSet`).
-- **[`Flat`](lib/Flat) and [`Bits`](lib/Bits)** are arrays and hash sets that store states without pointers, and facts about machine words.
+- **[`Refine`](lib/Refine)**, 1,239 lines, is the refinement: how relations between two systems compose, and how an answer about one becomes an answer about the other (`Verdict.refine`). It has two searches, proved once for any program (`Program.bfs_verdict`, `Program.sweep_verdict`), and sets as bits (`BitSet`).
+- **[`Flat`](lib/Flat)**, 3,373 lines, is an array and a hash set that store states without pointers. The hash set is about half of it. Most of the lines are proof that they do what Lean's own do.
+- **[`Bits`](lib/Bits)**, 257 lines, is about the bits of a machine word.
 
 You find the facts, choose the layout and write the fast program. The library guesses none of these. If the program is wrong, a proof fails.
 

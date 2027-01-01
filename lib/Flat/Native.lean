@@ -39,12 +39,3 @@ def usetUInt64LE (a : ByteArray) (i : USize) (v : UInt64) (_h : i.toNat + 8 ≤ 
     |>.set! (i.toNat + 6) (v >>> 48).toUInt8 |>.set! (i.toNat + 7) (v >>> 56).toUInt8
 
 end ByteArray
-
-/-! The names of 4.39 for what `Char` was before. -/
-
-unless_defined Nat.IsValidChar
-abbrev Nat.IsValidChar (n : Nat) : Prop := n.isValidChar
-unless_defined UInt32.IsValidChar
-abbrev UInt32.IsValidChar (n : UInt32) : Prop := n.isValidChar
-unless_defined Char.isValidChar_val
-theorem Char.isValidChar_val (c : Char) : c.val.IsValidChar := c.valid

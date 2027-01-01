@@ -19,7 +19,7 @@ Then come the containers that hold the members of these sets, and the packing of
 |---|---|---|---|
 | The question | `ReflTransGen`, what can be reached | steps on two sets | `SearchInv.done` |
 | The order | some of the frontier | all of it, or the lowest number | `SearchInv.step` holds for any |
-| The containers | two sets | a hash set and a list, a flat table and one array, or one bit for each number | `Containers`, laws about membership. For bits `marked_add` |
+| The containers | two sets | a flat table and one array, or one bit for each number | `Containers`, laws about membership. For bits `marked_add` |
 | The state | a value | a few words | related steps. `Verdict.refine` |
 -/
 
@@ -174,10 +174,6 @@ theorem bfs_right (hr : ∀ s a t, t ∈ run s a ↔ t ∈ a ∨ next s t) : ∀
     exact inv.done he ▸ hn ▸ .of_list hd (fun s => (hl s).trans (h.visited s)) (h.ok.trans ⟨fun H s hs => H s ⟨hs, he s⟩, fun H s hs => H s hs.1⟩)
   · exact ih _ _ _ _ r e _ (clear_right _) (round_right hr hf h inv) (inv.step fun _ => id)
 
-/-- **The search gives the answer, with any containers.** -/
-theorem bfs_verdict (hr : ∀ s a t, t ∈ run s a ↔ t ∈ a ∨ next s t) {found : L} (hf : Represents found ∅) {r} (h : bfs run good (singleton s₀ : T × L).1 (singleton (T := T) s₀).2 found true = some r) :
-    Verdict (ReflTransGen next s₀) (good · = true) r :=
-  bfs_right hr _ _ _ _ _ h _ hf ⟨(singleton_right s₀).1, (singleton_right s₀).2, by simp⟩ .init
 end
 
 end Refinement

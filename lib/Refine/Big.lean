@@ -8,7 +8,7 @@ import Init.Data.Nat.Lemmas
 /-! # States of as many words as the size needs
 
 If the size of a model is a variable, so is the number of words that a state needs. `Big k` is a number that is stored as `k + 1` words, for any `k`. A program computes with the plain number `val`, which is slower than a
-`UInt64`, and `Program.bfs` stores the words. Where the size fits in one word, use a program on `UInt64` instead. [`example/Paxos.lean`](../../Paxos.lean) has both. -/
+`UInt64`, and `Program.bfs` stores the words. Where the size fits in one word, use a program on `UInt64` instead. [`Paxos.lean`](../../Paxos.lean) has both. -/
 
 /-- A number below `2 ^ (64 * (k + 1))`, stored as `k + 1` words. -/
 structure Big (k : Nat) where

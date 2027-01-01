@@ -33,15 +33,4 @@ theorem bfs_verdict {room : Nat} : Verdict P.Reachable P.Good (P.bfs room) := by
   refine bfs_right (next := P.Next) (T := FlatSet τ) (L := FlatArray τ) (fun _ _ _ => Yield.mem_run) _ _ _ _ _ (Option.some_get _).symm ({P.start}, {P.start}) (fun x => by simp) ⟨fun y => ?_, fun y => by simp, by simp⟩ .init
   exact FlatSet.mem_insert'.trans (or_iff_left FlatSet.not_mem_emptyWithCapacity)
 
-open Relator in
-/-- **For a packed state that is read by a function,** such as a record without the fields that follow from the rest: read back, the start is the start, and the next states are the next ones. What holds in each state that the program reaches may be used. -/
-theorem verdict_of_read {σ : Type} {read : τ → σ} (inj : ∀ s t, P.Reachable s → P.Reachable t → read s = read t → s = t) {step : σ → σ → Prop} {s₀ : σ} {Good : Set σ} (start : read P.start = s₀)
-    (next : ∀ s, P.Reachable s → ∀ t, step (read s) t ↔ ∃ u ∈ P.next s, read u = t) (good : ∀ s, P.Reachable s → (P.safe s = true ↔ Good (read s))) {r : Nat × Bool} (h : Verdict P.Reachable P.Good r) :
-    Verdict (ReflTransGen step s₀) Good r := by
-  have steps : (br read P.Reachable ⇒ Set.Rel (br read P.Reachable)) P.Next step := by
-    rintro s _ ⟨hs, rfl⟩
-    exact ⟨fun u hu => ⟨_, (next s hs _).mpr ⟨u, hu, rfl⟩, .tail hs hu, rfl⟩, fun t ht => let ⟨u, hu, e⟩ := (next s hs t).mp ht; ⟨u, hu, .tail hs hu, e⟩⟩
-  exact h.refine (R := br read P.Reachable) ⟨fun _ _ _ ⟨h, e⟩ ⟨h', e'⟩ => inj _ _ h h' (e.trans e'.symm), fun _ _ _ ⟨_, e⟩ ⟨_, e'⟩ => e.symm.trans e'⟩ (rel_reflGen steps) ⟨.refl, start⟩
-    fun s _ ⟨hs, e⟩ => e ▸ good s hs
-
 end Program

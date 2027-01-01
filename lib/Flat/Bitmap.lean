@@ -1,6 +1,6 @@
 module
 
-public import Flat.ArrayOps
+public import Flat.Ops
 public import Bits
 
 @[expose] public section

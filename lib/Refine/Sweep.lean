@@ -192,7 +192,4 @@ theorem sweep_spec (h : P.sweep n = some r) : Verdict P.Reachable P.Good r ∧ �
 
 theorem sweep_verdict {n : UInt64} {r : Nat × Bool} (h : P.sweep n = some r) : Verdict P.Reachable P.Good r := (sweep_spec h).1
 
-/-- If there is an answer, all states that can be reached are below `n`. So a program can check something during the search: where the check fails, `next` gives `n`, and then there is no answer. -/
-theorem sweep_below {n : UInt64} {r : Nat × Bool} (h : P.sweep n = some r) {s : UInt64} (hs : P.Reachable s) : s < n := (sweep_spec h).2 s hs
-
 end Program

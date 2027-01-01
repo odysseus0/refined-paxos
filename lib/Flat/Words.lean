@@ -113,9 +113,6 @@ theorem Fits.lt {b : ByteArray} (h : Fits b) : b.size < USize.size := by
 
 theorem Fits.of_lt {b : ByteArray} (h : b.size < USize.size) : Fits b := USize.toNat_ofNat_of_lt' h
 
-theorem Fits.of_size {b c : ByteArray} (h : Fits b) (e : c.size = b.size) : Fits c := by
-  simpa [Fits, ByteArray.usize, e] using h
-
 theorem shl3 {i : USize} (h : 8 * i.toNat < USize.size) : (i <<< 3).toNat = 8 * i.toNat := by
   rw [Nat.mul_comm] at h ⊢
   have hs : USize.size = 2 ^ System.Platform.numBits := rfl
@@ -155,30 +152,5 @@ theorem W_setW {b : ByteArray} {i : Nat} (w : UInt64) (h : 8 * i + 8 ≤ b.size)
 
 theorem W_append_left {a b : ByteArray} {i : Nat} (h : 8 * i + 8 ≤ a.size) : W (a ++ b) i = W a i :=
   rd_congr _ _ _ fun k h1 h2 => by rw [get!_append, ite_eq_left (by omega)]
-
-/-- Two arrays of whole words are equal when their words are. -/
-theorem ext_W {a b : ByteArray} {n : Nat} (ha : a.size = 8 * n) (hb : b.size = 8 * n)
-    (h : ∀ i < n, W a i = W b i) : a = b := by
-  have key : ∀ (c : ByteArray) (i k : Nat), k < 8 → c.get! (8 * i + k) = (W c i >>> (8 * UInt64.ofNat k)).toUInt8 := by
-    intro c i k hk
-    refine UInt8.toNat_inj.mp (Nat.eq_of_testBit_eq fun b => ?_)
-    have hc : ∀ (x : UInt8) n, 8 ≤ n → x.toNat.testBit n = false := fun x n h =>
-      Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le x.toNat_lt (Nat.pow_le_pow_right (by decide) h))
-    simp only [W, rd, UInt64.toNat_or, Nat.testBit_or, UInt64.toNat_shiftLeft, UInt8.toNat_toUInt64,
-      UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, Nat.testBit_mod_two_pow, Nat.testBit_shiftLeft,
-      Nat.testBit_shiftRight]
-    match k, hk with
-    | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ =>
-      rcases Nat.lt_or_ge b 8 with hb | hb
-      · simp only [UInt64.reduceOfNat, UInt64.reduceMul, UInt64.toNat_ofNat, Nat.add_zero]
-        simp (disch := omega) only [hc, decide_eq_true, decide_eq_false, Bool.true_and, Bool.false_and, Bool.and_false, Bool.or_false, Bool.false_or, Nat.add_sub_cancel_left]
-        try (congr 1; try omega)
-      · simp [hc _ _ hb, Nat.not_lt.mpr hb]
-  apply ByteArray.ext_getElem (by omega)
-  intro j h1 h2
-  have := key a (j / 8) (j % 8) (by omega)
-  have h' := key b (j / 8) (j % 8) (by omega)
-  rw [Nat.div_add_mod] at this h'
-  rw [← getElem!_pos a j h1, ← getElem!_pos b j h2, ← get!_eq, ← get!_eq, this, h', h _ (by omega)]
 
 end Flat

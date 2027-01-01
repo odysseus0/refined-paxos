@@ -9,7 +9,7 @@ public import Bits
 /-! # Values stored directly in arrays
 
 `Flat α` says how a value of `α` is written as a fixed number of 64-bit words. `FlatArray` and `FlatSet` store the
-words, so a record in them is not a heap object. `deriving Flat` writes the instance for a structure. -/
+words, so a record in them is not a heap object. -/
 
 /-- `α` is a fixed number of 64-bit words. `ofWords_word` is the law that makes storing safe. -/
 class Flat (α : Type) where
@@ -36,51 +36,9 @@ namespace Flat
   ofWords_word := Bits.ofWord_toWord
   loop_eq _ _ := by simp [Nat.fold]
 
-theorem fold_add {β : Type} (m n : Nat) (f : (i : Nat) → i < m + n → β → β) (b : β) :
-    Nat.fold (m + n) f b =
-      Nat.fold n (fun i h => f (m + i) (by omega)) (Nat.fold m (fun i h => f i (by omega)) b) := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    rw [Nat.fold_succ]
-    exact (Nat.fold_succ (m + n) f b).trans (congrArg _ (ih _))
-
 /-! A pair uses the function that gives its words twice. Lean inlines a lambda that is used twice only if it is tiny, and else makes a closure of it
 for each element. It always inlines a function that has a name and is marked `inline`. So here, and wherever the library hands a function to
 `ofWords` or `loop`, the function has a name. -/
-
-/-- `f`, for the first `m` places. -/
-@[inline] def fstPart {γ : Type} {m n : Nat} (f : (i : Nat) → i < m + n → γ) (i : Nat) (h : i < m) : γ := f i (Nat.lt_add_right n h)
-
-/-- `f`, for the places after the first `m`. -/
-@[inline] def sndPart {γ : Type} {m n : Nat} (f : (i : Nat) → i < m + n → γ) (i : Nat) (h : i < n) : γ := f (m + i) (Nat.add_lt_add_left h m)
-
-@[inline] instance instPair [Flat α] [Flat β] : Flat (α × β) where
-  words := words α + words β
-  words_pos := Nat.add_pos_left words_pos _
-  word x i h := if h' : i < words α then word x.1 i h' else word x.2 (i - words α) (by omega)
-  ofWords f := (ofWords (fstPart f), ofWords (sndPart f))
-  loop f b := loop (α := β) (sndPart f) (loop (α := α) (fstPart f) b)
-  ofWords_word x := by
-    unfold fstPart sndPart
-    ext1
-    · refine Eq.trans (congrArg ofWords ?_) (ofWords_word x.1)
-      funext i h; simp [h]
-    · refine Eq.trans (congrArg ofWords ?_) (ofWords_word x.2)
-      funext i h
-      simp only [show ¬ words α + i < words α by omega, dite_false]
-      congr 1; omega
-  loop_eq f b := by simp only [loop_eq, fold_add]; rfl
-
-/-- The layout of a type that is `β` under another name. -/
-@[inline, instance_reducible] def ofIso [Flat β] (to : α → β) (of : β → α) (h : ∀ x, of (to x) = x) : Flat α where
-  words := words β
-  words_pos := words_pos
-  word x := word (to x)
-  ofWords f := of (ofWords f)
-  loop := loop (α := β)
-  ofWords_word x := by rw [ofWords_word, h]
-  loop_eq := loop_eq
 
 theorem word_inj [Flat α] {x y : α} (h : ∀ i h, word x i h = word y i h) : x = y := by
   rw [← ofWords_word x, ← ofWords_word y, show word x = word y from funext fun i => funext fun h' => h i h']
@@ -239,39 +197,6 @@ theorem writeWordsU_eq_words [Flat α] {g : (i : Nat) → i < words α → UInt6
 
 theorem writeU_eq [Flat α] {x : α} {b : ByteArray} {o : USize} {hf h} : writeU x b o hf h = writeAt x b o.toNat := writeWordsU_eq_words
 
-/-- Copy word `p + i` to `o + i`. -/
-@[inline] def copyWord {m n : Nat} (o p : USize) (hf : n < USize.size) (h : 8 * (o.toNat + m) ≤ n) (h' : 8 * (p.toNat + m) ≤ n)
-    (i : Nat) (hi : i < m) (c : {c : ByteArray // c.size = n}) : {c : ByteArray // c.size = n} :=
-  let w := getU c.1 (p + USize.ofNat i) (by rw [c.2]; exact hf) (by rw [add_toNat (n := n) (by omega) (by omega), c.2]; omega)
-  ⟨setU c.1 (o + USize.ofNat i) w (by rw [c.2]; exact hf)
-    (by rw [add_toNat (n := n) (by omega) (by omega), c.2]; omega), by rw [setU_eq, size_setW, c.2]⟩
-
-theorem fold_copyWord {m : Nat} {b : ByteArray} {o p : USize} {hf : b.size < USize.size} {h h'} (hd : o.toNat + m ≤ p.toNat ∨ p.toNat + m ≤ o.toNat) :
-    (Nat.fold m (copyWord o p hf h h') ⟨b, rfl⟩).1 = writeWords (fun i (_ : i < m) => W b (p.toNat + i)) b o.toNat := by
-  unfold copyWord
-  have : ∀ n (hn : n ≤ m), (Nat.fold n (fun i hi (c : {c : ByteArray // c.size = b.size}) =>
-      (⟨setU c.1 (o + USize.ofNat i) (getU c.1 (p + USize.ofNat i) (by rw [c.2]; exact hf) (by rw [add_toNat (n := b.size) (by omega) (by omega), c.2]; omega))
-        (by rw [c.2]; exact hf) (by rw [add_toNat (n := b.size) (by omega) (by omega), c.2]; omega),
-        by rw [setU_eq, size_setW, c.2]⟩ : {c : ByteArray // c.size = b.size})) ⟨b, rfl⟩).1 =
-      writeWords (fun i (_ : i < n) => W b (p.toNat + i)) b o.toNat := by
-    intro n hn
-    induction n with
-    | zero => rfl
-    | succ n ih =>
-      simp only [Nat.fold_succ, writeWords_succ]
-      rw [setU_eq, getU_eq, add_toNat (n := b.size) (by omega) (by omega), add_toNat (n := b.size) (by omega) (by omega), ih (by omega),
-        W_writeWords (by omega), dite_eq_right (by omega)]
-  exact this _ (Nat.le_refl _)
-
-/-- Copy the words of one value from `p` to `o`. The block is never held twice, so this edits it in place. -/
-@[inline] def copyWordsU (α : Type) [Flat α] (b : ByteArray) (o p : USize) (hf : b.size < USize.size) (h : 8 * (o.toNat + words α) ≤ b.size)
-    (h' : 8 * (p.toNat + words α) ≤ b.size) : ByteArray :=
-  (loop (α := α) (copyWord o p hf h h') ⟨b, rfl⟩).1
-
-theorem copyWordsU_eq [Flat α] {b : ByteArray} {o p : USize} {hf h h'} (hd : o.toNat + words α ≤ p.toNat ∨ p.toNat + words α ≤ o.toNat) :
-    copyWordsU α b o p hf h h' = writeWords (fun i (_ : i < words α) => W b (p.toNat + i)) b o.toNat := by
-  unfold copyWordsU; rw [loop_eq]; exact fold_copyWord hd
-
 theorem fold_and (n : Nat) (p : (i : Nat) → i < n → Bool) (acc : Bool) :
     Nat.fold n (fun i h acc => acc && p i h) acc = true ↔ acc = true ∧ ∀ i h, p i h = true := by
   induction n with
@@ -301,22 +226,5 @@ theorem isZero_iff_word [Flat α] {x : α} : isZero x = true ↔ ∀ i h, word x
 
 theorem writeWordsU_eq [Flat α] {g : (i : Nat) → i < words α → UInt64} {x : α} {b : ByteArray} {o : USize} {hf h} (hg : g = wordOf x) :
     writeWordsU g b o hf h = writeAt x b o.toNat := by subst hg; exact writeU_eq
-
-/-- Here and not in `Bits`, because it needs a newer Lean. -/
-@[inline] instance : Bits Char where
-  bits := 21
-  bits_le := by decide
-  toWord c := c.val.toUInt64
-  ofWord w := if h : w.toUInt32.IsValidChar then ⟨w.toUInt32, h⟩ else 'A'
-  ofWord_toWord c := by simp [c.isValidChar_val]
-  toWord_lt c := by
-    have h : c.val.toNat.IsValidChar := c.isValidChar_val
-    change _ < _ ∨ _ < _ ∧ _ < _ at h
-    rw [UInt32.toNat_toUInt64]
-    omega
-
-/-- One word more than `α`. -/
-@[inline] instance (priority := low - 1) {α : Type} [Flat α] : Flat (Option α) :=
-  Flat.ofIso (Bits.ofOption (Flat.ofWords fun _ _ => 0)) Bits.toOption (Bits.toOption_ofOption _)
 
 end Flat

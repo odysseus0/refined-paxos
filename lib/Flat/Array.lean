@@ -378,10 +378,6 @@ theorem size_eq {a : FlatArray α} : a.size = count α a.bytes := by
       have : ¬ a.bytes.size < USize.size := fun h => hf (USize.toNat_ofNat_of_lt' h)
       rw [count, ite_eq_right this]
 
-@[inline] def isEmpty (a : @& FlatArray α) : Bool := a.size == 0
-
-@[simp, grind =] theorem isEmpty_iff {a : FlatArray α} : a.isEmpty = true ↔ a.size = 0 := by simp [isEmpty]
-
 theorem zeros_wf {n : Nat} (h : 8 * (1 + n * words α) < USize.size) :
     WF α (Bytes.zeros (8 * (1 + n * words α))) ∧ count α (Bytes.zeros (8 * (1 + n * words α))) = 0 := by
   have h1 := cap_of_size (α := α) (b := Bytes.zeros (8 * (1 + n * words α))) (Bytes.zeros_size _)
@@ -409,7 +405,6 @@ theorem copies_wf {n : Nat} {x : α} (h : 8 * (1 + n * words α) < USize.size) (
 @[inline] def empty : FlatArray α := emptyWithCapacity 0
 
 instance : EmptyCollection (FlatArray α) := ⟨empty⟩
-instance : Inhabited (FlatArray α) := ⟨empty⟩
 
 @[simp, grind =] theorem empty_eq : (empty : FlatArray α) = ∅ := rfl
 
@@ -577,13 +572,6 @@ theorem set!_eq {a : FlatArray α} {i : Nat} {x : α} : a.set! i x = if h : i < 
 @[inline] instance : GetElem (FlatArray α) USize α fun a i => i.toNat < a.size where
   getElem a i _ := a.getOr i (i < countU a.wf) id (fun a i => a.itemSlow i.toNat) i
 
-theorem getElem_usize {a : FlatArray α} {i : USize} (h : i.toNat < a.size) : a[i] = a[i.toNat] := by
-  show a.getOr .. = _
-  rw [getElem_eq h, getOr_eq]
-  split
-  · exact uget_eq
-  · rfl
-
 @[inline] instance : GetElem? (FlatArray α) USize α fun a i => i.toNat < a.size where
   getElem? a i := if h : i.toNat < a.size then some a[i] else none
   getElem! a i := a.getOr i (i < countU a.wf) id (fun a i => a.getSlow i.toNat) i
@@ -636,12 +624,6 @@ theorem cleared (a : FlatArray α) (hf : a.bytes.size < USize.size) :
     ⟨Flat.setU a.bytes 0 0 hf.lt (by have := a.wf.size; simp; omega), by rw [setU_eq]; exact (a.cleared hf.lt).1⟩
   else empty
 
-/-- The same array. When the program runs with `LEAN_ABORT_ON_NONLINEAR` set, it stops at the first copy of this array
-that comes from a second reference, as with `Array.markLinear`. -/
-@[never_extract, inline] def markLinear (a : FlatArray α) : FlatArray α := ⟨a.bytes.markLinear, a.wf⟩
-
-@[simp, grind =] theorem markLinear_eq {a : FlatArray α} : a.markLinear = a := rfl
-
 /-! ## What the operations do
 
 The names are those of `Array`. `toArray` gives the same elements in an ordinary array. -/
@@ -690,9 +672,6 @@ def toArray (a : FlatArray α) : Array α := Array.ofFn fun i : Fin a.size => a[
   split
   · rename_i hf; rw [size_eq]; simp only [setU_eq]; exact (a.cleared hf.lt).2
   · exact size_emptyWithCapacity
-
-@[simp, grind =] theorem toArray_clear {a : FlatArray α} : a.clear.toArray = #[] := by
-  apply Array.eq_empty_of_size_eq_zero; simp
 
 @[simp, grind =] theorem toArray_push {a : FlatArray α} {x : α} : (a.push x).toArray = a.toArray.push x := by
   apply Array.ext
@@ -756,8 +735,6 @@ theorem mem_def {a : FlatArray α} {x : α} : x ∈ a ↔ x ∈ a.toArray := Iff
 
 @[grind →] theorem size_pos_of_mem {a : FlatArray α} {x : α} (h : x ∈ a) : 0 < a.size := by
   rw [← size_toArray]; exact Array.size_pos_of_mem h
-
-@[simp, grind .] theorem not_mem_clear {a : FlatArray α} {x : α} : ¬ x ∈ a.clear := by simp [mem_def]
 
 /-! ## Loops -/
 

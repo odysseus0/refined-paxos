@@ -103,7 +103,6 @@ inductive List.Forall₂ {α β : Type} (R : α → β → Prop) : List α → L
   | nil : Forall₂ R [] []
   | cons {a b l₁ l₂} : R a b → Forall₂ R l₁ l₂ → Forall₂ R (a :: l₁) (b :: l₂)
 
-
 open Classical in
 /-- `f` with another value at `a`. -/
 noncomputable def Function.update {α β : Type} (f : α → β) (a : α) (b : β) : α → β := fun x => if x = a then b else f x
@@ -129,7 +128,6 @@ def IsBisimulation (lts₁ : LTS State₁ Label) (lts₂ : LTS State₂ Label) (
   ∀ ⦃s₁ s₂⦄, r s₁ s₂ → ∀ μ,
     (∀ s₁', lts₁.Tr s₁ μ s₁' → ∃ s₂', lts₂.Tr s₂ μ s₂' ∧ r s₁' s₂') ∧
     (∀ s₂', lts₂.Tr s₂ μ s₂' → ∃ s₁', lts₁.Tr s₁ μ s₁' ∧ r s₁' s₂')
-
 
 /-- A step, by any name. -/
 def UnlabelledTr (lts : LTS State Label) : State → State → Prop := fun s₁ s₂ => ∃ μ, lts.Tr s₁ μ s₂

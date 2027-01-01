@@ -9,7 +9,9 @@ public import Flat.Probe
 /-! # A hash set that stores its elements directly
 
 `FlatSet α` has the interface of `Std.HashSet α`. It is one block of memory: the number of stored elements, a word that says
-whether the all-zero element is in, and then the slots. A slot of zeros is free. -/
+whether the all-zero element is in, and then the slots. A slot of zeros is free.
+
+A slot can also have some words in front of its key, its load, which is where a map would keep the value. A set has none (`Alone`). -/
 
 open Flat Flat.Probe
 
@@ -27,7 +29,6 @@ class Load (ε : Type) where
 inductive Alone
 
 @[inline] instance : Load Alone := ⟨0, fun _ b => b, fun _ _ => (Nat.fold_zero ..).symm⟩
-@[inline] instance {ν : Type} [Flat ν] : Load ν := ⟨words ν, loop, loop_eq⟩
 
 variable {α ε : Type} [Flat α] [Load ε]
 
@@ -389,10 +390,6 @@ theorem loadAt_congr {b c : ByteArray} {i j : Nat} (h : ∀ n < Load.size ε, W 
     loadAt α ε c j = loadAt α ε b i := by
   apply Vector.ext; intro n hn; simpa [loadAt] using h n hn
 
-theorem loadAt_eq {b c : ByteArray} {i j : Nat} (h : loadAt α ε c j = loadAt α ε b i) {n : Nat} (hn : n < Load.size ε) :
-    W c (loadOff α ε j + n) = W b (loadOff α ε i + n) := by
-  simpa [loadAt] using congrArg (fun v => v[n]) h
-
 theorem loadAt_writeAt {b : ByteArray} (hs : Shape α ε b) {i : Nat} (hi : i < cap α ε b) {x : α} (j : Nat) :
     loadAt α ε (writeAt x b (slotOff α ε i)) j = loadAt α ε b j :=
   loadAt_congr fun n hn => by
@@ -460,11 +457,6 @@ theorem stops_unique {β : Type} {n s d e : Nat} {f : Nat → Option β} {a : β
 theorem StopsAt.eq_idx {b : ByteArray} (hb : Body α ε b) {x : α} (hx : enc x ≠ zero α) {i : Nat} (h : StopsAt ε b (enc x) i) : i = idx ε b x := by
   obtain ⟨d, rfl, hd⟩ := h
   rw [idx, ite_eq_right hx, stops_unique hd (find_stops hb.exists_free _ _)]
-
-theorem idx_le {b : ByteArray} (hb : Body α ε b) {x : α} : idx ε b x ≤ cap α ε b := by
-  unfold idx; split
-  · exact Nat.le_refl _
-  · exact Nat.le_of_lt (at'_lt hb.pos ..)
 
 theorem idx_lt {b : ByteArray} (hb : Body α ε b) {x : α} (hx : enc x ≠ zero α) : idx ε b x < cap α ε b := by
   rw [idx, ite_eq_right hx]; exact at'_lt hb.pos ..
@@ -754,9 +746,6 @@ theorem mem_has {b : ByteArray} {x : α} (h : Mem ε b x) : enc x = zero α ∨ 
   · exact .inl ‹_›
   · exact .inr h
 
-theorem slot_idx {b : ByteArray} (hb : Body α ε b) {x : α} (hx : enc x ≠ zero α) : Mem ε b x ↔ slot α ε b (idx ε b x) = some (enc x) := by
-  rw [Mem, ite_eq_right hx, has_idx hb hx]
-
 theorem Inserted.same {b : ByteArray} (h : WF α ε b) {x : α} (hm : Mem ε b x) : Inserted ε b x b :=
   ⟨h, fun y => ⟨.inr, by rintro (rfl | h) <;> assumption⟩, fun hn => absurd hm hn, fun _ => rfl, fun _ _ => rfl⟩
 
@@ -997,9 +986,6 @@ theorem not_mem_fresh {c : Nat} {x : α} : ¬ Mem ε (fresh α ε c) x := by
   · simp [fresh]
   · rw [show slot α ε (fresh α ε _) = fun _ => none from funext (slot_fresh _)]; exact not_has_empty
 
-theorem num_fresh {c : Nat} : num α ε (fresh α ε c) = 0 := by
-  rw [num, show slot α ε (fresh α ε _) = fun _ => none from funext (slot_fresh _), used_none]; simp [fresh]
-
 /-! ## All the elements -/
 
 /-- The elements, in the order of their slots. -/
@@ -1161,14 +1147,8 @@ theorem slotsFor_pow {n : Nat} : ∃ k, slotsFor n = 2 ^ k := by unfold slotsFor
 def emptyWithCapacity (n : Nat := 8) : FlatSet α :=
   ⟨Table.fresh α Table.Alone (slotsFor n), Table.fresh_wf slotsFor_pow⟩
 
-/-- The same set. When the program runs with `LEAN_ABORT_ON_NONLINEAR` set, it stops at the first copy of this set that
-comes from a second reference, as with `Std.HashSet.markLinear`. -/
-@[never_extract, inline] def markLinear (s : FlatSet α) : FlatSet α := ⟨s.bytes.markLinear, s.wf⟩
-
-@[simp, grind =] theorem markLinear_eq {s : FlatSet α} : s.markLinear = s := rfl
-
 instance : EmptyCollection (FlatSet α) := ⟨emptyWithCapacity⟩
-instance : Inhabited (FlatSet α) := ⟨∅⟩
+
 instance : Membership α (FlatSet α) := ⟨fun s x => Table.Mem Table.Alone s.bytes x⟩
 
 @[inline] def contains (s : @& FlatSet α) (x : α) : Bool := Table.contains s.bytes s.wf x
@@ -1195,8 +1175,6 @@ theorem containsThenInsertWords_eq {s : FlatSet α} {g : (i : Nat) → i < words
 
 theorem size_eq {s : FlatSet α} : s.size = Table.num α Table.Alone s.bytes := Table.size_eq
 
-@[inline] def isEmpty (s : @& FlatSet α) : Bool := s.size == 0
-
 /-! ## What the operations do
 
 The names are those of `Std.HashSet`. -/
@@ -1210,8 +1188,6 @@ def containsFn (s : @& FlatSet α) (x : α) : Bool := s.contains x
 @[inline] instance {s : FlatSet α} {x : α} : Decidable (x ∈ s) := decidable_of_iff (s.containsFn x = true) contains_iff_mem
 
 theorem not_mem_emptyWithCapacity {n : Nat} {x : α} : ¬ x ∈ (emptyWithCapacity n : FlatSet α) := Table.not_mem_fresh
-
-/-! `Flat.SetOps` gives the theorems the words of `Std.HashSet`. These are what it starts from. -/
 
 theorem mem_insert' {s : FlatSet α} {x y : α} : y ∈ s.insert x ↔ y = x ∨ y ∈ s :=
   (Table.insertWords Table.Alone s.bytes s.wf (wordOf x) (fun _ => x) rfl).2.mem y
@@ -1273,52 +1249,6 @@ theorem size_le {s : FlatSet α} : s.size ≤ 2 ^ (64 * words α) := by
     obtain ⟨x, _, rfl⟩ := List.mem_map.mp hc
     exact List.mem_range.mpr (lt _ _ (Nat.le_refl _))
   simpa using this
-
-/-! ## A set in parts
-
-A set that several threads fill together is cut into `k` smaller sets. Each element has one part it can be in. -/
-
-/-- The part of `x`. It uses other bits of the hash than the slot does. -/
-@[inline] def part (k : Nat) (x : α) : Nat := ((Table.hashWords64 α (wordOf x) >>> 40) % UInt64.ofNat k).toNat
-
-/-- Sort the elements of `xs` by their part. -/
-@[specialize] def split (k : Nat) (xs : @& FlatArray α) : Array (FlatArray α) := Id.run do
-  let mut out := Array.replicate k ∅
-  for x in xs do
-    out := out.modify (part k x) (·.push x)
-  return out
-
-theorem split_eq {k : Nat} {xs : FlatArray α} :
-    split k xs = xs.toArray.toList.foldl (fun out x => out.modify (part k x) (·.push x)) (Array.replicate k ∅) := by
-  simp [split, FlatArray.forIn_eq_forIn_toArray]
-
-theorem size_split {k : Nat} {xs : FlatArray α} : (split k xs).size = k := by
-  have : ∀ (l : List α) (out : Array (FlatArray α)),
-      (l.foldl (fun out x => out.modify (part k x) (·.push x)) out).size = out.size := by
-    intro l
-    induction l with
-    | nil => simp
-    | cons x l ih => intro out; rw [List.foldl_cons, ih, Array.size_modify]
-  rw [split_eq, this, Array.size_replicate]
-
-theorem mem_split {k : Nat} {xs : FlatArray α} {j : Nat} (h : j < (split k xs).size) {x : α} :
-    x ∈ (split k xs)[j] ↔ x ∈ xs ∧ part k x = j := by
-  have : ∀ (l : List α) (out : Array (FlatArray α)) (h : j < (l.foldl (fun out x => out.modify (part k x) (·.push x)) out).size)
-      (h' : j < out.size), x ∈ (l.foldl (fun out x => out.modify (part k x) (·.push x)) out)[j] ↔ x ∈ out[j] ∨ (x ∈ l ∧ part k x = j) := by
-    intro l
-    induction l with
-    | nil => simp
-    | cons y l ih =>
-      intro out h h'
-      simp only [List.foldl_cons] at h ⊢
-      rw [ih _ h (by simpa using h'), Array.getElem_modify]
-      split
-      · rw [FlatArray.mem_push, List.mem_cons]; grind
-      · rw [List.mem_cons]; grind
-  have hk : j < k := by rwa [size_split] at h
-  simp only [split_eq]
-  rw [this _ _ _ (by simpa using hk), FlatArray.mem_def (a := xs), ← Array.mem_toList_iff]
-  simp
 
 /-! ## Many at once
 
